@@ -1,0 +1,20 @@
+name: odstock
+# おでかけ一覧のジャンルごとのイメージ写真（Pexels）を取り込んでコミットする（2026-12-13 Taku 承認の案A）。list.txt が変わったときだけ動く
+on:
+  push:
+    paths: ["assets/travel/odstock/list.txt", "scripts/odstock_fetch.py"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet pillow && python scripts/odstock_fetch.py
+      - run: |
+          git config user.name ichiro-ai90; git config user.email ichiro-ai90@users.noreply.github.com
+          git add assets/travel/odstock
+          git diff --cached --quiet || { git commit -qm "おでかけ一覧：イメージ写真を取り込み（Pexels）"; git push -q; }

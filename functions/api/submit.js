@@ -12,6 +12,8 @@ async function gh(env, path, method, body) {
   if (!r.ok) throw new Error("github " + r.status);
   return r.json();
 }
+const PICK = (v, ok) => (Array.isArray(v) ? v : [v]).filter(x => ok.includes(x)).filter((x, i, a) => a.indexOf(x) === i);
+const SEATS = ["店内OK", "テラス席OK", "屋外の席OK"], SIZES = ["小型犬OK", "中型犬OK", "大型犬OK"];
 const PREFS = "北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県".split(" ");
 export async function onRequestPost({ request, env }) {
   if (!env.SUBMIT_GH_TOKEN) return J({ ok: false, error: "disabled" }, 503);
@@ -34,8 +36,7 @@ export async function onRequestPost({ request, env }) {
     const r = { kind: "report", sid: T(d.sid, 12).replace(/[^0-9u]/g, ""), name: T(d.name, 80), pref: PREFS.includes(d.pref) ? d.pref : "",
       what: WHAT.includes(d.what) ? d.what : "そのほかの誤り", url: T(d.url, 300), tabelog: T(d.tabelog, 300),
       ig: T(d.ig, 80).replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/[/?].*$/, ""),
-      dog: ["店内OK", "テラス席OK", "屋外OK", "入れない", "わからない"].includes(d.dog) ? d.dog : "わからない",
-      big: ["可", "不可", "わからない"].includes(d.big) ? d.big : "わからない", note: T(d.note, 400),
+      dog: PICK(d.dog, SEATS.concat(["ペットは入れない"])), size: PICK(d.size, SIZES), note: T(d.note, 400),
       rel: ["お店の人", "利用した人"].includes(d.rel) ? d.rel : "利用した人", at: new Date().toISOString() };
     if (!r.sid || !r.name) return J({ ok: false, error: "required" }, 400);
     if (r.url && !/^https?:\/\/[^\s]{4,}$/.test(r.url)) r.url = "";
@@ -49,7 +50,7 @@ export async function onRequestPost({ request, env }) {
   }
   const o = { kind: d.kind === "spot" ? "spot" : "shop", name: T(d.name, 80), pref: PREFS.includes(d.pref) ? d.pref : "", where: T(d.where, 60),
     url: T(d.url, 300), ig: T(d.ig, 80).replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/[/?].*$/, ""),
-    dog: ["店内OK", "テラス席OK", "屋外OK", "わからない"].includes(d.dog) ? d.dog : "わからない", big: ["可", "不可", "わからない"].includes(d.big) ? d.big : "わからない",
+    dog: PICK(d.dog, SEATS), size: PICK(d.size, SIZES),
     note: T(d.note, 400), rel: ["お店・施設の人", "利用した人"].includes(d.rel) ? d.rel : "利用した人", photo_ok: !!d.photo_ok, at: new Date().toISOString() };
   if (!o.name || !o.pref || (!/^https?:\/\/[^\s]{4,}$/.test(o.url) && !/^[A-Za-z0-9._]{1,30}$/.test(o.ig))) return J({ ok: false, error: "required" }, 400);
   const id = (await sha(o.name + o.pref + o.at)).slice(0, 12);

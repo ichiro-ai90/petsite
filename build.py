@@ -1223,7 +1223,7 @@ def main():
         for r in _OD:
             k = r.get("k", "")
             f = (1 if re.search(r"テラス|屋外|外の席|オープンエア|ウッドデッキ|外席", k) else 0) | (2 if (re.search(r"(店内|室内|全席|個室)", k) and not re.search(r"(店内|室内)[^。/]{0,8}(不可|NG|ＮＧ|ダメ|禁止|できません|お断り)|テラス席?のみ|外の席のみ|屋外のみ", k)) else 0) | (4 if "小型犬のみ" in (r.get("b") or "") else 0)
-            o = {x: r[x] for x in ("id", "n", "a", "k", "b", "s", "t", "g", "i", "e", "d", "u") if r.get(x)}
+            o = {x: r[x] for x in ("id", "n", "a", "k", "b", "s", "t", "g", "i", "e", "d", "u", "ph") if r.get(x)}
             o.update(w=_odw(r.get("a")), c=_odg(r.get("c")), f=f)
             _odc.setdefault(r["p"], []).append(o)
         for i, p in enumerate(_prefs):
@@ -1249,10 +1249,10 @@ def main():
                'var COL={"居酒屋":"#b4532a","カフェ・スイーツ":"#c07a4a","イタリアン・フレンチ":"#6f7d3a","ダイニングバー・バル":"#7b4f8a","和食":"#3f6b5a","洋食":"#a0522d","焼肉・ホルモン":"#8b2f2f","バー・カクテル":"#3d4a7a","中華":"#b23a2e","アジア・エスニック料理":"#c28a1e","韓国料理":"#a8324a","創作料理":"#5a6e8c","各国料理":"#4f7d7a","お好み焼き・もんじゃ":"#9c6b2e","ラーメン":"#b8862b","カラオケ・パーティ":"#6a4c93","その他グルメ":"#6b6b6b"};'
                'function esc(t){return String(t||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}'
                'function lk(u,t){return u?\'<a href="\'+esc(u)+\'" target="_blank" rel="noopener nofollow">\'+t+"</a>":""}'
-               'function score(r){return(r.i?3:0)+(r.s?3:0)+(r.k?2:0)+(r.t?1:0)+(r.u?2:0)}'
+               'function score(r){return(r.ph?5:0)+(r.i?3:0)+(r.s?3:0)+(r.k?2:0)+(r.t?1:0)+(r.u?2:0)}'
                'function row(r){var c=COL[r.c]||"#6b6b6b",tags=[\'<span class="nv-t nv-t1">ペット同伴可</span>\'];if(r.f&1)tags.push(\'<span class="nv-t">テラス・屋外席OK</span>\');if(r.f&2)tags.push(\'<span class="nv-t">店内OK</span>\');if(r.f&4)tags.push(\'<span class="nv-t nv-t2">小型犬のみ</span>\');'
                'var ls=[lk(r.s,"公式サイト"),r.i?lk("https://www.instagram.com/"+r.i+"/","Instagram"):"",lk(r.t,"食べログ"),lk(r.g,"ぐるなび")].filter(Boolean).join("");'
-               'return \'<li class="nv-i"><div class="nv-th" style="background:\'+c+\'"><span>\'+esc(r.c)+\'</span></div><div class="nv-b"><h3 class="nv-nm">\'+(r.s||r.i||r.t||r.g?\'<a href="\'+esc(r.s||(r.i?"https://www.instagram.com/"+r.i+"/":"")||r.t||r.g)+\'" target="_blank" rel="noopener nofollow">\'+esc(r.n)+"</a>":esc(r.n))+"</h3>"'
+               'return \'<li class="nv-i"><div class="nv-th" style="background:\'+c+\'">\'+(r.ph?\'<img src="travel/odp/\'+esc(r.ph)+\'" alt="" loading="lazy" width="120" height="120">\':"<span>"+esc(r.c)+"</span>")+\'</div><div class="nv-b"><h3 class="nv-nm">\'+(r.s||r.i||r.t||r.g?\'<a href="\'+esc(r.s||(r.i?"https://www.instagram.com/"+r.i+"/":"")||r.t||r.g)+\'" target="_blank" rel="noopener nofollow">\'+esc(r.n)+"</a>":esc(r.n))+"</h3>"'
                '+\'<p class="nv-ar">\'+esc(r.w||"")+" / "+esc(r.c)+"</p><p class=\\"nv-tg\\">"+tags.join("")+"</p>"+(r.k?\'<p class="nv-k">\'+esc(r.k)+"</p>":\'<p class="nv-k nv-k0">ペットと入れる席の条件は、お店にお問い合わせください</p>\')'
                '+\'<p class="nv-ad">\'+esc(r.a)+"</p>"+(ls?\'<p class="nv-lk">\'+ls+"</p>":"")+\'<p class="nv-ft"><span>確認日 \'+esc(r.u||r.d||"")+\'</span><a href="report.html?id=\'+encodeURIComponent(r.id)+"&name="+encodeURIComponent(r.n)+"&pref="+encodeURIComponent(P[+S.value])+\'" data-ga="od_ask">報告・情報を送る</a></p></div></li>\'}'
                'function hit(){var q=(Q.value||"").trim(),w=W.value,gs=Object.keys(G).filter(function(k){return G[k]}),cs=Object.keys(C).filter(function(k){return C[k]});'
@@ -1282,7 +1282,7 @@ def main():
                '<p class="tv-sub" id="rpn">一郎（このサイトのAI）が公式サイトなどで確かめて、自動で直します。確かめられないときは、同じ内容の報告がほかにも届いてから直します</p></div>'
                '<form class="sb-f" id="rpf"><input type="text" name="hp" tabindex="-1" autocomplete="off" class="sb-hp" aria-hidden="true"><input type="hidden" name="sid"><input type="hidden" name="name"><input type="hidden" name="pref">'
                '<p class="sb-n" id="rps"></p>'
-               '<fieldset><legend>報告の内容<span class="sb-r">必須</span></legend>' + "".join(f'<label><input type="radio" name="what" value="{v}"{" checked" if i == 0 else ""}> {v}</label>' for i, v in enumerate(["Instagram・公式サイトなどを知っている", "ペットと入れる条件が違う", "閉店・移転している", "ペット同伴ができなくなった", "そのほかの誤り"])) + '</fieldset>'
+               '<fieldset><legend>報告の内容<span class="sb-r">必須</span></legend>' + "".join(f'<label><input type="radio" name="what" value="{v}"{" checked" if i == 0 else ""}> {v}</label>' for i, v in enumerate(["Instagram・公式サイトなどを知っている", "お店の写真を送る", "ペットと入れる条件が違う", "閉店・移転している", "ペット同伴ができなくなった", "そのほかの誤り"])) + '</fieldset>'
                '<label>公式サイトのURL<input name="url" type="url" maxlength="300" placeholder="https://"></label>'
                '<label>公式Instagram<input name="ig" maxlength="80" placeholder="@から始まるアカウント名"></label>'
                '<label>食べログのURL<input name="tabelog" type="url" maxlength="300" placeholder="https://tabelog.com/..."></label>'
@@ -1290,15 +1290,18 @@ def main():
                '<fieldset><legend>入れる犬の大きさ（あてはまるものすべて）</legend>' + "".join(f'<label><input type="checkbox" name="size" value="{v}"> {v}</label>' for v in ["小型犬OK", "中型犬OK", "大型犬OK"]) + '</fieldset>'
                '<fieldset><legend>あなたは</legend>' + "".join(f'<label><input type="radio" name="rel" value="{v}"{" checked" if v == "利用した人" else ""}> {v}</label>' for v in ["利用した人", "お店の人"]) + '</fieldset>'
                '<label>くわしく（任意）<textarea name="note" maxlength="400" rows="3" placeholder="例：11月で閉店の貼り紙がありました／テラス席のみ犬OKでした"></textarea></label>'
+               '<label>お店の写真（任意・1枚）<input type="file" name="photo" accept="image/*"></label>'
+               '<label class="sb-ok"><input type="checkbox" name="photo_ok"> 写真は自分で撮影したもの（またはお店の人として権利がある）で、このサイトに載せることを許可します。写真に写っている人の顔は載せません</label>'
                '<p class="sb-n">お名前・メールアドレスなどの個人情報は受け取りません。送った内容は、確認のため公開の場所（GitHub の issue）に記録されます。直すかどうか・文章は当サイトが決めます</p>'
                '<button type="submit" class="tv-go-b" id="rpgo">送る</button><p class="sb-m" id="rpm" role="status"></p></form>'
                '<a class="tg-back" href="submit.html" data-ga="submit_from_report">一覧にないお店を教える・掲載を申し込む ›</a></div>'
                '<script>(function(){var f=document.getElementById("rpf"),m=document.getElementById("rpm"),b=document.getElementById("rpgo"),q=new URLSearchParams(location.search);'
+               'function shrink(file){return new Promise(function(ok,ng){var im=new Image(),u=URL.createObjectURL(file);im.onload=function(){var k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.8))};im.onerror=ng;im.src=u})}'
                'f.sid.value=(q.get("id")||"").slice(0,12);f.name.value=(q.get("name")||"").slice(0,80);f.pref.value=(q.get("pref")||"").slice(0,8);'
                'document.getElementById("rps").textContent=f.name.value?"対象のお店："+f.name.value+"（"+f.pref.value+"）":"お店の一覧の「報告」から開いてください";if(!f.sid.value)b.disabled=true;'
-               'f.addEventListener("submit",function(e){e.preventDefault();var d={kind:"report"},fd=new FormData(f);fd.forEach(function(v,k){d[k]=v});d.dog=fd.getAll("dog");d.size=fd.getAll("size");if(d.dog.indexOf("ペットは入れない")>=0&&d.dog.length>1){m.textContent="「ペットは入れない」と、入れる席は同時に選べません";return}'
+               'f.addEventListener("submit",function(e){e.preventDefault();var d={kind:"report"},fd=new FormData(f);fd.forEach(function(v,k){if(k!=="photo")d[k]=v});d.photo_ok=!!f.photo_ok.checked;d.dog=fd.getAll("dog");d.size=fd.getAll("size");if(d.dog.indexOf("ペットは入れない")>=0&&d.dog.length>1){m.textContent="「ペットは入れない」と、入れる席は同時に選べません";return}'
                'if(/知っている/.test(d.what)&&!d.url&&!d.ig&&!d.tabelog){m.textContent="URLかInstagramを入れてください";return}'
-               'b.disabled=true;m.textContent="送っています…";fetch("/api/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(d)}).then(function(r){return r.json()})'
+               'if(/写真を送る/.test(d.what)&&!(f.photo.files[0]&&d.photo_ok)){m.textContent="写真を選び、掲載の許可にチェックを入れてください";return}var fl=f.photo.files[0];b.disabled=true;m.textContent="送っています…";(fl&&d.photo_ok?shrink(fl):Promise.resolve("")).then(function(p){d.photo=p;return fetch("/api/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(d)})}).then(function(r){return r.json()})'
                '.then(function(r){b.disabled=false;if(r.ok){f.reset();m.textContent="ありがとうございます！受け付けました。確かめてから直します";if(window.ga)ga("report_ok",{})}'
                'else m.textContent=r.error==="limit"?"今日はこれ以上送れません。また明日お願いします":r.error==="disabled"?"ただいま準備中です。もう少しお待ちください":"送れませんでした。入力を見直してください"})'
                '.catch(function(){b.disabled=false;m.textContent="送れませんでした。時間をおいてお試しください"})})})()</script>')
@@ -2216,7 +2219,7 @@ main{max-width:960px;margin:0 auto;padding:0 0 24px}
 .nv-ch{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.nv-ch button{flex:none;border:1px solid #ccc;background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;color:#333}.nv-ch button.on{background:#fff3e8;border-color:#e8701a;color:#c55a0c;font-weight:700}
 .nv-rh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 12px 0;border-bottom:2px solid #8a5a2b;padding-bottom:6px}.nv-rh p{margin:0;font-size:13px}.nv-cnt{color:#c55a0c;font-size:18px}.nv-rh select{height:32px;border:1px solid #ccc;border-radius:4px;font-size:12px}
 .nv-l{list-style:none;margin:0;padding:0}.nv-i{display:flex;gap:10px;padding:14px 12px;border-bottom:1px solid #e5e5e5}.nv-th{flex:none;width:84px;height:84px;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:11px;font-weight:700;padding:6px;line-height:1.3}
-.nv-b{flex:1;min-width:0}.nv-nm{margin:0;font-size:16px;line-height:1.4}.nv-nm a{color:#1a5aa8;text-decoration:none}.nv-ar{margin:3px 0 0;font-size:12px;color:#666}.nv-tg{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px}
+.nv-th{overflow:hidden;position:relative}.nv-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.nv-b{flex:1;min-width:0}.nv-nm{margin:0;font-size:16px;line-height:1.4}.nv-nm a{color:#1a5aa8;text-decoration:none}.nv-ar{margin:3px 0 0;font-size:12px;color:#666}.nv-tg{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px}
 .nv-t{font-size:11px;border:1px solid #8a5a2b;color:#8a5a2b;border-radius:3px;padding:1px 6px}.nv-t1{background:#8a5a2b;color:#fff}.nv-t2{border-color:#999;color:#666}
 .nv-k{margin:6px 0 0;font-size:13px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.nv-k0{color:#888}.nv-ad{margin:4px 0 0;font-size:12px;color:#888}
 .nv-lk{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px}.nv-lk a{font-size:12px;color:#1a5aa8;border:1px solid #c9d8ec;border-radius:3px;padding:2px 8px;text-decoration:none}.nv-ft{margin:6px 0 0;display:flex;justify-content:space-between;font-size:11px;color:#999}.nv-ft a{color:#999}

@@ -32,7 +32,7 @@ export async function onRequestPost({ request, env }) {
     await env.SUBS.put(k, String(n + 1), { expirationTtl: 86400 });
   }
   if (d.kind === "report") {  // おでかけ一覧のお店ごとの報告（誤り・閉店・新しい情報）。.github/workflows/odekake-ai.yml が確かめて直す
-    const WHAT = ["Instagram・公式サイトなどを知っている", "ペットと入れる条件が違う", "閉店・移転している", "ペット同伴ができなくなった", "そのほかの誤り"];
+    const WHAT = ["Instagram・公式サイトなどを知っている", "お店の写真を送る", "ペットと入れる条件が違う", "閉店・移転している", "ペット同伴ができなくなった", "そのほかの誤り"];
     const r = { kind: "report", sid: T(d.sid, 12).replace(/[^0-9u]/g, ""), name: T(d.name, 80), pref: PREFS.includes(d.pref) ? d.pref : "",
       what: WHAT.includes(d.what) ? d.what : "そのほかの誤り", url: T(d.url, 300), tabelog: T(d.tabelog, 300),
       ig: T(d.ig, 80).replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/[/?].*$/, ""),
@@ -43,6 +43,13 @@ export async function onRequestPost({ request, env }) {
     if (r.tabelog && !/^https:\/\/tabelog\.com\/[a-z]+\/A\d{4}\/A\d{6}\/\d+\/?/.test(r.tabelog)) r.tabelog = "";
     if (r.ig && !/^[A-Za-z0-9._]{1,30}$/.test(r.ig)) r.ig = "";
     r.id = (await sha(r.sid + r.what + r.at)).slice(0, 12);
+    r.photo_ok = !!d.photo_ok; r.photo = "";
+    if (d.photo && r.photo_ok) {  // 写真はKVに60日だけ置く（odekake-ai.yml が確かめて取り込む）
+      const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(d.photo));
+      if (!m || m[1].length > 1400000) return J({ ok: false, error: "photo" }, 400);
+      if (env.SUBS) { await env.SUBS.put("ph:" + r.id, m[1], { expirationTtl: 60 * 86400 }); r.photo = r.id; }
+    }
+    if (r.what === "お店の写真を送る" && !r.photo) return J({ ok: false, error: "photo" }, 400);
     const body = "おでかけ一覧への報告です（自動登録）。一郎が確かめて、確かめられたら自動で直します。\n\n```json\n" + JSON.stringify(r, null, 1) + "\n```";
     try { await gh(env, "/issues", "POST", { title: "報告：" + r.name + "（" + r.what + "）", body, labels: ["shop-report"] }); }
     catch (e) { return J({ ok: false, error: "save" }, 502); }

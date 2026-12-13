@@ -62,7 +62,7 @@ jobs:
           extra=$(git status --porcelain | grep -v -E ' (odekake_shops\.json|data/odekake_pending\.json)$' || true)
           if [ -n "$extra" ]; then git checkout -- . ; git clean -fdq; printf '反映しませんでした\n- 決まりの外のファイルが変わったため取り消しました。一郎が手で確かめます。\n' > /tmp/result.md; fi
           ph=$(python -c "import json;print(json.load(open('/tmp/issue.json')).get('photo') or '')")
-          if [ -n "$ph" ] && [ -s /tmp/photo.jpg ] && grep -q "\"ph\":\"$ph.jpg\"" odekake_shops.json; then
+          if [ -n "$ph" ] && [ -s /tmp/photo.jpg ] && grep -q "$ph.jpg" odekake_shops.json; then
             mkdir -p assets/travel/odp
             python scripts/odekake_photo.py /tmp/photo.jpg "assets/travel/odp/$ph.jpg"
           fi

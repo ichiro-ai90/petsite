@@ -29,6 +29,24 @@ export async function onRequestPost({ request, env }) {
     if (n >= 5) return J({ ok: false, error: "limit" }, 429);
     await env.SUBS.put(k, String(n + 1), { expirationTtl: 86400 });
   }
+  if (d.kind === "report") {  // おでかけ一覧のお店ごとの報告（誤り・閉店・新しい情報）。.github/workflows/odekake-ai.yml が確かめて直す
+    const WHAT = ["Instagram・公式サイトなどを知っている", "ペットと入れる条件が違う", "閉店・移転している", "ペット同伴ができなくなった", "そのほかの誤り"];
+    const r = { kind: "report", sid: T(d.sid, 12).replace(/[^0-9u]/g, ""), name: T(d.name, 80), pref: PREFS.includes(d.pref) ? d.pref : "",
+      what: WHAT.includes(d.what) ? d.what : "そのほかの誤り", url: T(d.url, 300), tabelog: T(d.tabelog, 300),
+      ig: T(d.ig, 80).replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/[/?].*$/, ""),
+      dog: ["店内OK", "テラス席OK", "屋外OK", "入れない", "わからない"].includes(d.dog) ? d.dog : "わからない",
+      big: ["可", "不可", "わからない"].includes(d.big) ? d.big : "わからない", note: T(d.note, 400),
+      rel: ["お店の人", "利用した人"].includes(d.rel) ? d.rel : "利用した人", at: new Date().toISOString() };
+    if (!r.sid || !r.name) return J({ ok: false, error: "required" }, 400);
+    if (r.url && !/^https?:\/\/[^\s]{4,}$/.test(r.url)) r.url = "";
+    if (r.tabelog && !/^https:\/\/tabelog\.com\/[a-z]+\/A\d{4}\/A\d{6}\/\d+\/?/.test(r.tabelog)) r.tabelog = "";
+    if (r.ig && !/^[A-Za-z0-9._]{1,30}$/.test(r.ig)) r.ig = "";
+    r.id = (await sha(r.sid + r.what + r.at)).slice(0, 12);
+    const body = "おでかけ一覧への報告です（自動登録）。一郎が確かめて、確かめられたら自動で直します。\n\n```json\n" + JSON.stringify(r, null, 1) + "\n```";
+    try { await gh(env, "/issues", "POST", { title: "報告：" + r.name + "（" + r.what + "）", body, labels: ["shop-report"] }); }
+    catch (e) { return J({ ok: false, error: "save" }, 502); }
+    return J({ ok: true, id: r.id });
+  }
   const o = { kind: d.kind === "spot" ? "spot" : "shop", name: T(d.name, 80), pref: PREFS.includes(d.pref) ? d.pref : "", where: T(d.where, 60),
     url: T(d.url, 300), ig: T(d.ig, 80).replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/[/?].*$/, ""),
     dog: ["店内OK", "テラス席OK", "屋外OK", "わからない"].includes(d.dog) ? d.dog : "わからない", big: ["可", "不可", "わからない"].includes(d.big) ? d.big : "わからない",
@@ -43,7 +61,7 @@ export async function onRequestPost({ request, env }) {
   }
   o.photo = photo; o.id = id;
   const body = "フォームからの情報提供です（自動登録）。一郎が公式サイトを確認して、掲載のPRを作ります。\n\n```json\n" + JSON.stringify(o, null, 1) + "\n```";
-  try { await gh(env, "/issues", "POST", { title: "情報提供：" + o.name + "（" + o.pref + "）", body, labels: ["shop-submit"] }); }
+  try { await gh(env, "/issues", "POST", { title: "情報提供：" + o.name + "（" + o.pref + "）", body, labels: o.kind === "shop" ? ["shop-submit", "odekake"] : ["shop-submit"] }); }
   catch (e) { return J({ ok: false, error: "save" }, 502); }
   return J({ ok: true, id });
 }

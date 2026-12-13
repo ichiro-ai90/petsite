@@ -321,7 +321,7 @@ except (OSError, ValueError):
 _GUIDES, _MANNERS = _TG["guides"], _TG["manners"]
 _GBP = {g["pref"]: g for g in _GUIDES}  # 都道府県 → ガイド
 try:  # ペット同伴OKのお店の一覧（odekake_shops.json。掲載リスト「全国」の確認済みの行を書き出したもの）
-    _OD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "odekake_shops.json"), encoding="utf-8"))["shops"]
+    _OD = [r for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "odekake_shops.json"), encoding="utf-8"))["shops"] if not r.get("x")]  # x=掲載停止（閉店・ペット不可などの報告を確かめたもの）
 except (OSError, ValueError, KeyError):
     _OD = []
 def _licu(name):  # ライセンス本文のURL（なければ空）
@@ -1192,6 +1192,7 @@ def main():
             '<fieldset><legend>ペットと入れるところ</legend>' + "".join(f'<label><input type="radio" name="dog" value="{v}"{" checked" if v == "わからない" else ""}> {v}</label>' for v in ["店内OK", "テラス席OK", "屋外OK", "わからない"]) + '</fieldset>'
             '<fieldset><legend>大型犬</legend>' + "".join(f'<label><input type="radio" name="big" value="{v}"{" checked" if v == "わからない" else ""}> {v}</label>' for v in ["可", "不可", "わからない"]) + '</fieldset>'
             '<fieldset><legend>あなたは</legend>' + "".join(f'<label><input type="radio" name="rel" value="{v}"{" checked" if v == "利用した人" else ""}> {v}</label>' for v in ["利用した人", "お店・施設の人"]) + '</fieldset>'
+            '<p class="sb-n">お店・施設の方からの掲載のお申し込みも、このフォームで受け付けています（無料）</p>'
             '<label>ひとこと（任意）<textarea name="note" maxlength="400" rows="3" placeholder="例：テラス席にリードフックあり"></textarea></label>'
             '<label>写真（任意・1枚）<input type="file" name="photo" accept="image/*"></label>'
             '<label class="sb-ok"><input type="checkbox" name="photo_ok"> 写真は自分で撮影したもの（またはお店・施設の人として権利がある）で、このサイトに載せることを許可します。写真に写っている人の顔は載せません</label>'
@@ -1228,18 +1229,17 @@ def main():
                '<label>市区町村・店名で絞り込む<input id="odq" maxlength="40" placeholder="例：世田谷区／カフェ"></label>'
                '<fieldset><legend>入れるところ</legend><label><input type="radio" name="ods" value="" checked> すべて</label><label><input type="radio" name="ods" value="t"> テラス席の記載あり</label><label><input type="radio" name="ods" value="i"> 店内の記載あり</label></fieldset></form>'
                '<p class="tg-sum" id="odn" role="status">都道府県を選んでください</p><ul class="tg-l" id="odl"></ul>'
-               '<p class="nayami-n">「条件」はお店がグルメサイトに書いている説明です。Instagram・公式サイトが空欄のお店は、ご存じでしたら「情報を教える」からお知らせください（確かめてから載せます）。'
-               '閉店・移転・ペット同伴の中止に気づいたときも、同じところからお知らせください。</p>'
+               '<p class="nayami-n">「条件」はお店がグルメサイトに書いている説明です。情報の誤り・閉店・移転・ペット同伴の中止、またInstagram・公式サイトをご存じでしたら、お店ごとの「報告」からお知らせください。一郎（このサイトのAI）が公式サイトなどで確かめて、自動で直します。</p>'
                '<a class="tg-back" href="submit.html" data-ga="submit_from_odekake">ペットOKのお店を教えてください ›</a></div>'
                '<script>(function(){var P=' + json.dumps(_prefs, ensure_ascii=False) + ',S=document.getElementById("odp"),Q=document.getElementById("odq"),L=document.getElementById("odl"),N=document.getElementById("odn"),D=[];'
                'function esc(t){return String(t||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}'
                'function sc(){var x=document.querySelector("input[name=ods]:checked");return x?x.value:""}'
                'function lk(u,t){return u?\'<a href="\'+esc(u)+\'" target="_blank" rel="noopener nofollow">\'+t+"</a>":""}'
                'function li(r){var ls=[lk(r.s,"公式サイト"),r.i?lk("https://www.instagram.com/"+r.i+"/","Instagram"):"",lk(r.t,"食べログ"),lk(r.g,"ぐるなび")].filter(Boolean).join("　");'
-               'var ask=(!r.i||!r.s)?\'<a class="od-ask" href="submit.html?name=\'+encodeURIComponent(r.n)+"&pref="+encodeURIComponent(r.p)+\'" data-ga="od_ask">情報を教える</a>\':"";'
+               'var ask=\'<a class="od-ask" href="report.html?id=\'+encodeURIComponent(r.id)+"&name="+encodeURIComponent(r.n)+"&pref="+encodeURIComponent(r.p)+\'" data-ga="od_ask">\'+((!r.i||!r.s)?"Instagram・公式サイトを教える／情報の誤りを報告":"情報の誤り・新しい情報を報告")+"</a>";'
                'return \'<li class="tg-i"><div class="tg-b"><span class="tg-k">\'+esc(r.c||"お店")+\'</span><h3 class="tg-n">\'+esc(r.n)+\'</h3><p class="tg-w">\'+esc(r.a)+"</p>"'
                '+(r.k?\'<p class="tg-c"><b>条件</b>\'+esc(r.k)+"</p>":"")+(r.b?\'<p class="tg-c"><b>大型犬</b>\'+esc(r.b)+"</p>":"")'
-               '+\'<p class="tg-d">ペット同伴：可（\'+esc(r.e||"")+"）"+(r.d?"・"+esc(r.d)+"時点":"")+"</p>"+(ls?\'<p class="tg-o">\'+ls+"</p>":"")+ask+"</div></li>"}'
+               '+\'<p class="tg-d">ペット同伴：可（\'+esc(r.e||"")+"）"+(r.d?"・"+esc(r.d)+"時点":"")+(r.u?"・"+esc(r.u)+"に利用者・お店からの情報で更新":"")+"</p>"+(ls?\'<p class="tg-o">\'+ls+"</p>":"")+ask+"</div></li>"}'
                'function draw(){var q=(Q.value||"").trim(),s=sc(),o=D.filter(function(r){var t=(r.a||"")+(r.n||"")+(r.c||"");if(q&&t.indexOf(q)<0)return false;'
                'if(s==="t"&&!/テラス|屋外|外の席|オープンエア/.test(r.k||""))return false;if(s==="i"&&!/店内|室内|全席/.test(r.k||""))return false;return true});'
                'N.textContent=S.value===""?"都道府県を選んでください":o.length+"軒"+(o.length>200?"（先頭200軒を表示。市区町村で絞り込めます）":"");L.innerHTML=o.slice(0,200).map(li).join("")}'
@@ -1250,6 +1250,34 @@ def main():
              "犬連れ・ペット同伴OKのカフェ・レストランを都道府県・市区町村から探せます。テラス席・店内などの条件つき。お出かけ前にお店へご確認ください。", sample,
              ((TRAVEL_BRAND, "travel.html"), ("ペットと入れるお店", None)), canonical=(f"{origin}/odekake.html" if origin else ""), brand="travel"))
         files.append("odekake.html")
+        _rp = ('<div class="tvx"><div class="tv-hd"><span class="tv-en">REPORT</span><h1 class="tv-h2">お店の情報を報告する</h1>'
+               '<p class="tv-sub" id="rpn">一郎（このサイトのAI）が公式サイトなどで確かめて、自動で直します。確かめられないときは、同じ内容の報告がほかにも届いてから直します</p></div>'
+               '<form class="sb-f" id="rpf"><input type="text" name="hp" tabindex="-1" autocomplete="off" class="sb-hp" aria-hidden="true"><input type="hidden" name="sid"><input type="hidden" name="name"><input type="hidden" name="pref">'
+               '<p class="sb-n" id="rps"></p>'
+               '<fieldset><legend>報告の内容<span class="sb-r">必須</span></legend>' + "".join(f'<label><input type="radio" name="what" value="{v}"{" checked" if i == 0 else ""}> {v}</label>' for i, v in enumerate(["Instagram・公式サイトなどを知っている", "ペットと入れる条件が違う", "閉店・移転している", "ペット同伴ができなくなった", "そのほかの誤り"])) + '</fieldset>'
+               '<label>公式サイトのURL<input name="url" type="url" maxlength="300" placeholder="https://"></label>'
+               '<label>公式Instagram<input name="ig" maxlength="80" placeholder="@から始まるアカウント名"></label>'
+               '<label>食べログのURL<input name="tabelog" type="url" maxlength="300" placeholder="https://tabelog.com/..."></label>'
+               '<fieldset><legend>ペットと入れるところ</legend>' + "".join(f'<label><input type="radio" name="dog" value="{v}"{" checked" if v == "わからない" else ""}> {v}</label>' for v in ["店内OK", "テラス席OK", "屋外OK", "入れない", "わからない"]) + '</fieldset>'
+               '<fieldset><legend>大型犬</legend>' + "".join(f'<label><input type="radio" name="big" value="{v}"{" checked" if v == "わからない" else ""}> {v}</label>' for v in ["可", "不可", "わからない"]) + '</fieldset>'
+               '<fieldset><legend>あなたは</legend>' + "".join(f'<label><input type="radio" name="rel" value="{v}"{" checked" if v == "利用した人" else ""}> {v}</label>' for v in ["利用した人", "お店の人"]) + '</fieldset>'
+               '<label>くわしく（任意）<textarea name="note" maxlength="400" rows="3" placeholder="例：11月で閉店の貼り紙がありました／テラス席のみ犬OKでした"></textarea></label>'
+               '<p class="sb-n">お名前・メールアドレスなどの個人情報は受け取りません。送った内容は、確認のため公開の場所（GitHub の issue）に記録されます。直すかどうか・文章は当サイトが決めます</p>'
+               '<button type="submit" class="tv-go-b" id="rpgo">送る</button><p class="sb-m" id="rpm" role="status"></p></form>'
+               '<a class="tg-back" href="submit.html" data-ga="submit_from_report">一覧にないお店を教える・掲載を申し込む ›</a></div>'
+               '<script>(function(){var f=document.getElementById("rpf"),m=document.getElementById("rpm"),b=document.getElementById("rpgo"),q=new URLSearchParams(location.search);'
+               'f.sid.value=(q.get("id")||"").slice(0,12);f.name.value=(q.get("name")||"").slice(0,80);f.pref.value=(q.get("pref")||"").slice(0,8);'
+               'document.getElementById("rps").textContent=f.name.value?"対象のお店："+f.name.value+"（"+f.pref.value+"）":"お店の一覧の「報告」から開いてください";if(!f.sid.value)b.disabled=true;'
+               'f.addEventListener("submit",function(e){e.preventDefault();var d={kind:"report"};new FormData(f).forEach(function(v,k){d[k]=v});'
+               'if(/知っている/.test(d.what)&&!d.url&&!d.ig&&!d.tabelog){m.textContent="URLかInstagramを入れてください";return}'
+               'b.disabled=true;m.textContent="送っています…";fetch("/api/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(d)}).then(function(r){return r.json()})'
+               '.then(function(r){b.disabled=false;if(r.ok){f.reset();m.textContent="ありがとうございます！受け付けました。確かめてから直します";if(window.ga)ga("report_ok",{})}'
+               'else m.textContent=r.error==="limit"?"今日はこれ以上送れません。また明日お願いします":r.error==="disabled"?"ただいま準備中です。もう少しお待ちください":"送れませんでした。入力を見直してください"})'
+               '.catch(function(){b.disabled=false;m.textContent="送れませんでした。時間をおいてお試しください"})})})()</script>')
+        open(os.path.join(out, "report.html"), "w", encoding="utf-8").write(page(f"お店の情報を報告する｜{TRAVEL_BRAND}", _rp,
+             "ペットと入れるお店の情報の誤り・閉店・新しい情報をお知らせください。", sample,
+             ((TRAVEL_BRAND, "travel.html"), ("ペットと入れるお店", "odekake.html"), ("報告", None)), canonical="", brand="travel"))
+        files.append("report.html")
     os.makedirs(os.path.join(out, "travel", "gd"), exist_ok=True)  # 旅のしおり：県を選んだ時に読むスポット・お店（写真のあるものを先に）
     def _gj(r):
         ph = r.get("photo")

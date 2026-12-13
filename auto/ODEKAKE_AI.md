@@ -52,7 +52,7 @@ u 利用者・お店からの情報で更新した日（YYYY-MM-DD）、x 掲載
 ## Instagram で紹介する許可（埼玉県の投稿だけ）
 - ig_ok と credit は、Taku の Instagram（@nico.1sh1kawa）で紹介してよいかの許可。サイトの更新には関係しない。
 - credit（投稿者のアカウント名）は odekake_shops.json に書かない（サイトに載せない）。
-- /tmp/result.md の最後に、ig_ok が true なら「Instagramでの紹介：許可あり（お名前の表示：@credit または なし）」と1行書く。
+- /tmp/result.md の最後に、ig_ok が true なら「Instagramでの紹介：許可あり（お名前の表示：@credit または なし）」と1行書き、extras があれば「追加の素材：料理2枚・外観1枚・動画1本」のように種類と数も書く。extras はサイトには載せない（Taku が Instagram 用に使う）。
 
 ## 確かめられなかったとき（保留）
 - data/odekake_pending.json の items に1件足す：{"issue": 番号, "sid": 対象のid, "what": 種類, "value": 主張の要点（URL・アカウント名・条件・閉店など）, "at": 日付}。個人情報は入れない。

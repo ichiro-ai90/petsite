@@ -45,8 +45,14 @@ def main(path):
     nk = lambda s: re.sub(r"\s", "", unicodedata.normalize("NFKC", s).lower())
     if any(nk(e["name"]) == nk(o["name"]) for e in gd["spots"] + gd["shops"]):
         res["why"] = "同じ名前がすでに載っています"; return res
-    cond = {"店内OK": "店内で犬連れ可", "テラス席OK": "テラス席で犬連れ可", "屋外OK": "屋外で犬連れ可"}.get(o.get("dog"), "犬連れの条件は公式で確認")
-    if o.get("big") == "可": cond += "・大型犬も可"
+    seats = o.get("dog") if isinstance(o.get("dog"), list) else [o.get("dog")]  # 2026-12-13 から複数選べる（店内OK・テラス席OK・屋外の席OK）
+    names = {"店内OK": "店内", "テラス席OK": "テラス席", "屋外の席OK": "屋外の席", "屋外OK": "屋外の席"}
+    sel = [names[x] for x in seats if x in names]
+    cond = ("・".join(sel) + "で犬連れ可") if sel else "犬連れの条件は公式で確認"
+    sizes = o.get("size") or []
+    if "大型犬OK" in sizes: cond += "・大型犬も可"
+    elif sizes: cond += "（" + "・".join(x.replace("OK", "") for x in sizes) + "まで）"
+    elif o.get("big") == "可": cond += "・大型犬も可"
     elif o.get("big") == "不可": cond += "（大型犬は不可）"
     e = {"name": o["name"], "where": o.get("where") or gd["pref"], "desc": ("お店" if k == "shops" else "スポット") + "（利用者からの情報）",
          "cond": cond + "（利用者からの情報）", "site": site or None, "ig": ig or None, "ref": "user:" + o.get("id", ""), "src": "user"}

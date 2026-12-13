@@ -1,0 +1,77 @@
+name: odekake-ai
+# おでかけ一覧（ペットと入れるお店）への報告・掲載申し込みを、一郎（Claude）が確かめて自動で直す（2026-12-13 Taku）
+# - 報告フォーム（report.html → /api/submit）は issue（ラベル shop-report）を、情報提供フォームのお店は（shop-submit + odekake）を作る
+# - Claude は auto/ODEKAKE_AI.md の決まりで、確かめられた分だけ odekake_shops.json を直す。確かめられなければ保留（data/odekake_pending.json）
+# - scripts/odekake_check.py で変更の範囲を確かめ、テストが通れば PR を作ってそのままマージし、公開の更新を起動する
+# - 費用：Claude は Taku の契約の利用枠（CLAUDE_CODE_OAUTH_TOKEN）。追加の費用なし
+on:
+  issues:
+    types: [opened, labeled]
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: write
+concurrency: { group: odekake-ai, cancel-in-progress: false }
+jobs:
+  apply:
+    if: >-
+      !contains(github.event.issue.labels.*.name, 'odekake-done') &&
+      (contains(github.event.issue.labels.*.name, 'shop-report') ||
+       (contains(github.event.issue.labels.*.name, 'shop-submit') && contains(github.event.issue.labels.*.name, 'odekake')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      N: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: issue を読む（フォームが作った issue だけ扱う）
+        id: i
+        run: |
+          gh issue edit $N --add-label odekake-done
+          gh api repos/${{ github.repository }}/issues/$N --jq '{n:.number, author:.user.login, body:.body}' > /tmp/raw.json
+          python - <<'PY'
+          import json, re, sys
+          r = json.load(open("/tmp/raw.json"))
+          m = re.search(r"```json\s*(\{.*?\})\s*```", r["body"] or "", re.S)
+          if not m: sys.exit("投稿の形式が読めません")
+          o = json.loads(m.group(1)); o["issue"] = r["n"]
+          json.dump(o, open("/tmp/issue.json", "w"), ensure_ascii=False, indent=1)
+          PY
+          cp odekake_shops.json /tmp/before.json
+      - name: Claude（確かめて直す）
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            auto/ODEKAKE_AI.md を最初に読み、その決まりどおりに /tmp/issue.json の投稿（issue #${{ github.event.issue.number }}）を1件だけ処理してください。
+            今日の日付は日本時間で数えてください。終わったら /tmp/result.md を書いて、何もせず終了してください。
+          claude_args: '--max-turns 40 --allowedTools "Read,Edit,Write,WebFetch,Grep"'
+          show_full_output: true
+      - name: 変更の範囲を確かめ、テストして反映
+        run: |
+          [ -s /tmp/result.md ] || echo "反映しませんでした
+          - 確かめる処理が途中で止まりました。一郎が手で確かめます。" > /tmp/result.md
+          extra=$(git status --porcelain | grep -v -E ' (odekake_shops\.json|data/odekake_pending\.json)$' || true)
+          if [ -n "$extra" ]; then git checkout -- . ; git clean -fdq; printf '反映しませんでした\n- 決まりの外のファイルが変わったため取り消しました。一郎が手で確かめます。\n' > /tmp/result.md; fi
+          if ! git diff --quiet; then
+            if ! python scripts/odekake_check.py /tmp/before.json $N > /tmp/check.txt; then
+              cat /tmp/check.txt; git checkout -- . ; printf '反映しませんでした\n- 自動の確認で止めました（%s）。一郎が手で確かめます。\n' "$(tail -1 /tmp/check.txt)" > /tmp/result.md
+            elif ! (python tests_amount.py && python tests_fetch.py && python tests_gate.py) > /tmp/test.txt 2>&1; then
+              git checkout -- . ; printf '反映しませんでした\n- テストが通らなかったため取り消しました。一郎が手で確かめます。\n' > /tmp/result.md
+            else
+              git config user.name ichiro-ai90; git config user.email ichiro-ai90@users.noreply.github.com
+              b="odekake/issue-$N"; git checkout -q -b "$b"
+              git add odekake_shops.json data/odekake_pending.json
+              git commit -qm "おでかけ一覧：投稿 #$N を確かめて更新"
+              git push -q origin "$b"
+              pr=$(gh pr create --base main --head "$b" --title "おでかけ一覧：投稿 #$N" --body-file /tmp/result.md | grep -o '[0-9]*$')
+              gh pr merge "$pr" --squash --delete-branch && gh workflow run update.yml --ref main || echo "マージまたは公開の起動に失敗（PR #$pr は残しています）"
+            fi
+          fi
+          gh issue comment $N --body-file /tmp/result.md
+          gh issue close $N

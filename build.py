@@ -320,6 +320,10 @@ except (OSError, ValueError):
     _TG = {"guides": [], "manners": []}
 _GUIDES, _MANNERS = _TG["guides"], _TG["manners"]
 _GBP = {g["pref"]: g for g in _GUIDES}  # 都道府県 → ガイド
+try:  # ペット同伴OKのお店の一覧（odekake_shops.json。掲載リスト「全国」の確認済みの行を書き出したもの）
+    _OD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "odekake_shops.json"), encoding="utf-8"))["shops"]
+except (OSError, ValueError, KeyError):
+    _OD = []
 def _licu(name):  # ライセンス本文のURL（なければ空）
     m = re.match(r"CC (BY(?:-SA)?) (\d\.\d)(?: (jp))?$", name)
     if m:
@@ -1151,6 +1155,7 @@ def main():
           '<div class="tv-gp" id="tvgp" hidden><div class="tv-chips" id="tvchips"></div><ul class="tg-l" id="tvgi"></ul>'
           '<p class="tv-warn">営業時間・ペット同伴の条件は変わることがあります。お出かけ前に、公式サイトや公式Instagramで最新の情報をご確認ください。</p>'
           '<a class="tg-back" id="tvgl" href="#">この県のガイドをぜんぶ見る ›</a>'
+          '<a class="tg-back" href="odekake.html" data-ga="odekake_from_travel">ペットと入れるお店を探す（全国' + f'{len(_OD):,}' + '軒） ›</a>'
           '<a class="tg-back" href="submit.html" data-ga="submit_from_travel">ペットOKのお店・スポットを教えてください ›</a></div></div>'
           + '<script>window.TG=' + json.dumps({p: [g["slug"], g["name"], _gcover(g), len(g["spots"]), len(g["shops"]), _gthumbs(g), _gcred(g)] for p, g in _GBP.items()}, ensure_ascii=False) + '</script>'
           '<p class="meta tv-c" id="tvc">行き先を選ぶと、ペットと泊まれる宿が出ます</p>'
@@ -1193,6 +1198,7 @@ def main():
             '<p class="sb-n">お名前・メールアドレスなどの個人情報は受け取りません。送った内容は、確認のため公開の場所（GitHub の issue）に記録されます。写真は最大60日保管し、載せる場合は縮小してこのサイトに置きます。載せるかどうか・文章は当サイトが決めます</p>'
             '<button type="submit" class="tv-go-b" id="sbgo">送る</button><p class="sb-m" id="sbm" role="status"></p></form>'
             '<script>(function(){var f=document.getElementById("sbf"),m=document.getElementById("sbm"),b=document.getElementById("sbgo");'
+            'try{var q=new URLSearchParams(location.search);["name","pref","where"].forEach(function(k){var v=q.get(k);if(v&&f[k])f[k].value=v.slice(0,80)})}catch(e){}'
             'function shrink(file){return new Promise(function(ok,ng){var im=new Image(),u=URL.createObjectURL(file);im.onload=function(){var k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.8))};im.onerror=ng;im.src=u})}'
             'f.addEventListener("submit",function(e){e.preventDefault();var d={};new FormData(f).forEach(function(v,k){if(k!=="photo")d[k]=v});d.photo_ok=!!f.photo_ok.checked;'
             'if(!d.url&&!d.ig){m.textContent="公式サイトのURLか、公式Instagramを入れてください";return}var fl=f.photo.files[0];'
@@ -1204,6 +1210,47 @@ def main():
          "ペットと行けるお店・スポットの情報をお寄せください。公式サイトで確かめてから載せます。", sample,
          ((TRAVEL_BRAND, "travel.html"), ("情報提供", None)), canonical=(f"{origin}/submit.html" if origin else ""), brand="travel"))
     files.append("submit.html")
+    if _OD:  # ペットと入れるお店を探す（全国の一覧。県を選ぶと、その県のお店だけ読む）
+        os.makedirs(os.path.join(out, "travel", "od"), exist_ok=True)
+        _odc = {}
+        for r in _OD:
+            _odc.setdefault(r["p"], []).append(r)
+        for i, p in enumerate(_prefs):
+            if p in _odc:
+                json.dump(_odc[p], open(os.path.join(out, "travel", "od", f"{i}.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        _odp = [(i, p, len(_odc[p])) for i, p in enumerate(_prefs) if p in _odc]
+        _od = ('<div class="tvx"><div class="tv-hd"><span class="tv-en">SHOPS</span><h1 class="tv-h2">ペットと入れるお店を探す</h1>'
+               f'<p class="tv-sub">全国{len(_OD):,}軒。住所をグルメサイトの店舗ページで確かめたお店だけを載せています</p></div>'
+               '<p class="tg-warn">ペット同伴の可否・条件は、主にグルメサイト（ホットペッパーグルメ）のお店の情報によるもので、当サイトがお店に確かめたものではありません。'
+               '条件は変わることがあり、満席や天候でテラス席が使えない日もあります。<b>お出かけ前に、お店に電話などで必ずご確認ください</b>。</p>'
+               '<form class="sb-f od-f" id="odf" onsubmit="return false"><label>都道府県<select id="odp"><option value="">えらぶ</option>'
+               + "".join(f'<option value="{i}">{E(p)}（{n}）</option>' for i, p, n in _odp) + '</select></label>'
+               '<label>市区町村・店名で絞り込む<input id="odq" maxlength="40" placeholder="例：世田谷区／カフェ"></label>'
+               '<fieldset><legend>入れるところ</legend><label><input type="radio" name="ods" value="" checked> すべて</label><label><input type="radio" name="ods" value="t"> テラス席の記載あり</label><label><input type="radio" name="ods" value="i"> 店内の記載あり</label></fieldset></form>'
+               '<p class="tg-sum" id="odn" role="status">都道府県を選んでください</p><ul class="tg-l" id="odl"></ul>'
+               '<p class="nayami-n">「条件」はお店がグルメサイトに書いている説明です。Instagram・公式サイトが空欄のお店は、ご存じでしたら「情報を教える」からお知らせください（確かめてから載せます）。'
+               '閉店・移転・ペット同伴の中止に気づいたときも、同じところからお知らせください。</p>'
+               '<p class="nayami-n"><a href="http://webservice.recruit.co.jp/">Powered by ホットペッパーグルメ Webサービス</a></p>'
+               '<a class="tg-back" href="submit.html" data-ga="submit_from_odekake">ペットOKのお店を教えてください ›</a></div>'
+               '<script>(function(){var P=' + json.dumps(_prefs, ensure_ascii=False) + ',S=document.getElementById("odp"),Q=document.getElementById("odq"),L=document.getElementById("odl"),N=document.getElementById("odn"),D=[];'
+               'function esc(t){return String(t||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}'
+               'function sc(){var x=document.querySelector("input[name=ods]:checked");return x?x.value:""}'
+               'function lk(u,t){return u?\'<a href="\'+esc(u)+\'" target="_blank" rel="noopener nofollow">\'+t+"</a>":""}'
+               'function li(r){var ls=[lk(r.s,"公式サイト"),r.i?lk("https://www.instagram.com/"+r.i+"/","Instagram"):"",lk(r.t,"食べログ"),lk(r.g,"ぐるなび"),lk(r.h,"ホットペッパー")].filter(Boolean).join("　");'
+               'var ask=(!r.i||!r.s)?\'<a class="od-ask" href="submit.html?name=\'+encodeURIComponent(r.n)+"&pref="+encodeURIComponent(r.p)+\'" data-ga="od_ask">情報を教える</a>\':"";'
+               'return \'<li class="tg-i"><div class="tg-b"><span class="tg-k">\'+esc(r.c||"お店")+\'</span><h3 class="tg-n">\'+esc(r.n)+\'</h3><p class="tg-w">\'+esc(r.a)+"</p>"'
+               '+(r.k?\'<p class="tg-c"><b>条件</b>\'+esc(r.k)+"</p>":"")+(r.b?\'<p class="tg-c"><b>大型犬</b>\'+esc(r.b)+"</p>":"")'
+               '+\'<p class="tg-d">ペット同伴：可（\'+esc(r.e||"")+"）"+(r.d?"・"+esc(r.d)+"時点":"")+"</p>"+(ls?\'<p class="tg-o">\'+ls+"</p>":"")+ask+"</div></li>"}'
+               'function draw(){var q=(Q.value||"").trim(),s=sc(),o=D.filter(function(r){var t=(r.a||"")+(r.n||"")+(r.c||"");if(q&&t.indexOf(q)<0)return false;'
+               'if(s==="t"&&!/テラス|屋外|外の席|オープンエア/.test(r.k||""))return false;if(s==="i"&&!/店内|室内|全席/.test(r.k||""))return false;return true});'
+               'N.textContent=S.value===""?"都道府県を選んでください":o.length+"軒"+(o.length>200?"（先頭200軒を表示。市区町村で絞り込めます）":"");L.innerHTML=o.slice(0,200).map(li).join("")}'
+               'function load(){var i=S.value;D=[];if(i===""){draw();return}N.textContent="読み込んでいます…";fetch("travel/od/"+i+".json").then(function(r){return r.json()}).then(function(d){D=d;draw();if(window.ga)ga("od_pref",{p:P[+i]})}).catch(function(){N.textContent="読み込めませんでした"})}'
+               'S.onchange=load;Q.oninput=draw;document.querySelectorAll("input[name=ods]").forEach(function(x){x.onchange=draw});'
+               'try{var u=new URLSearchParams(location.search).get("pref");if(u!==null&&P.indexOf(u)>=0){S.value=String(P.indexOf(u));load()}}catch(e){}})()</script>')
+        open(os.path.join(out, "odekake.html"), "w", encoding="utf-8").write(page(f"ペットと入れるお店を探す（全国{len(_OD):,}軒）｜{TRAVEL_BRAND}", _od,
+             "犬連れ・ペット同伴OKのカフェ・レストランを都道府県・市区町村から探せます。テラス席・店内などの条件つき。お出かけ前にお店へご確認ください。", sample,
+             ((TRAVEL_BRAND, "travel.html"), ("ペットと入れるお店", None)), canonical=(f"{origin}/odekake.html" if origin else ""), brand="travel"))
+        files.append("odekake.html")
     os.makedirs(os.path.join(out, "travel", "gd"), exist_ok=True)  # 旅のしおり：県を選んだ時に読むスポット・お店（写真のあるものを先に）
     def _gj(r):
         ph = r.get("photo")
@@ -2108,6 +2155,7 @@ main{max-width:960px;margin:0 auto;padding:0 0 24px}
 .tg-m{margin:0 16px;padding:16px 16px 16px 34px;background:#fff;border:1px solid var(--hair);font-size:13px;line-height:1.9}
 .tg-cta{display:block;margin:32px 16px 0;padding:18px;background:var(--ink);color:#fff;text-align:center;text-decoration:none;font-size:15px;letter-spacing:.06em}
 .tg-back{display:block;margin:12px 16px 0;padding:14px;border:1px solid var(--ink);color:var(--ink);text-align:center;text-decoration:none;font-size:14px}
+.od-f{margin:0 16px 12px}.od-ask{display:inline-block;margin-top:8px;font-size:12px;color:var(--g)}
 @media (min-width:1024px){.tv-ga{max-width:968px;margin-left:auto;margin-right:auto}.tv-gl{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1000px;margin:0 auto}.tg-l{grid-template-columns:repeat(2,minmax(0,1fr));max-width:1000px;margin:0 auto}.tg-m,.tg-cta,.tg-back{max-width:968px;margin-left:auto;margin-right:auto}}
 .tv-ga{margin:20px 16px 0;padding:16px;background:#fff;border:1px solid var(--hair)}.tv-gah{margin:0 0 8px;font-size:12px;letter-spacing:.12em;color:var(--mute)}
 .tv-gar{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--hair)}.tv-gar span{flex:none;width:78px;font-size:12px;color:var(--g)}.tv-gar p{margin:0;display:flex;flex-wrap:wrap;gap:4px 12px}.tv-gar a{font-size:14px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair);line-height:1.8}

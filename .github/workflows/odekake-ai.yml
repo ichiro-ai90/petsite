@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - run: pip install --quiet pillow
       - name: issue を読む（フォームが作った issue だけ扱う）
         id: i
         run: |
@@ -42,6 +43,8 @@ jobs:
           json.dump(o, open("/tmp/issue.json", "w"), ensure_ascii=False, indent=1)
           PY
           cp odekake_shops.json /tmp/before.json
+          ph=$(python -c "import json;print(json.load(open('/tmp/issue.json')).get('photo') or '')")
+          if [ -n "$ph" ]; then curl -sf "https://petnavi.niconote.jp/api/subphoto?id=$ph" -o /tmp/photo.jpg || echo "写真を取り込めませんでした"; fi
       - name: Claude（確かめて直す）
         uses: anthropics/claude-code-action@v1
         with:
@@ -58,15 +61,20 @@ jobs:
           - 確かめる処理が途中で止まりました。一郎が手で確かめます。" > /tmp/result.md
           extra=$(git status --porcelain | grep -v -E ' (odekake_shops\.json|data/odekake_pending\.json)$' || true)
           if [ -n "$extra" ]; then git checkout -- . ; git clean -fdq; printf '反映しませんでした\n- 決まりの外のファイルが変わったため取り消しました。一郎が手で確かめます。\n' > /tmp/result.md; fi
-          if ! git diff --quiet; then
+          ph=$(python -c "import json;print(json.load(open('/tmp/issue.json')).get('photo') or '')")
+          if [ -n "$ph" ] && [ -s /tmp/photo.jpg ] && grep -q "$ph.jpg" odekake_shops.json; then
+            mkdir -p assets/travel/odp
+            python scripts/odekake_photo.py /tmp/photo.jpg "assets/travel/odp/$ph.jpg"
+          fi
+          if ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard assets/travel/odp)" ]; then
             if ! python scripts/odekake_check.py /tmp/before.json $N > /tmp/check.txt; then
-              cat /tmp/check.txt; git checkout -- . ; printf '反映しませんでした\n- 自動の確認で止めました（%s）。一郎が手で確かめます。\n' "$(tail -1 /tmp/check.txt)" > /tmp/result.md
+              cat /tmp/check.txt; git checkout -- . ; git clean -fdq assets/travel/odp; printf '反映しませんでした\n- 自動の確認で止めました（%s）。一郎が手で確かめます。\n' "$(tail -1 /tmp/check.txt)" > /tmp/result.md
             elif ! (python tests_amount.py && python tests_fetch.py && python tests_gate.py) > /tmp/test.txt 2>&1; then
-              git checkout -- . ; printf '反映しませんでした\n- テストが通らなかったため取り消しました。一郎が手で確かめます。\n' > /tmp/result.md
+              git checkout -- . ; git clean -fdq assets/travel/odp; printf '反映しませんでした\n- テストが通らなかったため取り消しました。一郎が手で確かめます。\n' > /tmp/result.md
             else
               git config user.name ichiro-ai90; git config user.email ichiro-ai90@users.noreply.github.com
               b="odekake/issue-$N"; git checkout -q -b "$b"
-              git add odekake_shops.json data/odekake_pending.json
+              git add odekake_shops.json data/odekake_pending.json assets/travel/odp
               git commit -qm "おでかけ一覧：投稿 #$N を確かめて更新"
               git push -q origin "$b"
               pr=$(gh pr create --base main --head "$b" --title "おでかけ一覧：投稿 #$N" --body-file /tmp/result.md | grep -o '[0-9]*$')
